@@ -251,8 +251,8 @@ def create_room(conn: psycopg.Connection, user_id: int) -> tuple[RoomSnapshot, R
                     """,
                     (room_id,),
                 )
-            conn.commit()
             snapshot = _fetch_room_snapshot(conn, room_id)
+            conn.commit()
             return snapshot, personalize_snapshot(snapshot, user_id)
         except UniqueViolation:
             conn.rollback()
@@ -305,8 +305,8 @@ def join_room_by_code(
                 """,
                 (room_id, user_id),
             )
-    conn.commit()
     snapshot = _fetch_room_snapshot(conn, room_id)
+    conn.commit()
     return snapshot, personalize_snapshot(snapshot, user_id)
 
 
@@ -387,6 +387,7 @@ def add_movie(
                 "UPDATE room_members SET last_seen_at = NOW() WHERE room_id = %s AND user_id = %s",
                 (room_id, user_id),
             )
+        snapshot = _fetch_room_snapshot(conn, room_id)
         conn.commit()
     except UniqueViolation as exc:
         conn.rollback()
@@ -396,7 +397,6 @@ def add_movie(
             "Вы уже добавили фильм в этом раунде.",
         ) from exc
 
-    snapshot = _fetch_room_snapshot(conn, room_id)
     return snapshot, personalize_snapshot(snapshot, user_id)
 
 
@@ -480,6 +480,6 @@ def draw_movie(
             "UPDATE room_members SET last_seen_at = NOW() WHERE room_id = %s AND user_id = %s",
             (room_id, user_id),
         )
-    conn.commit()
     snapshot = _fetch_room_snapshot(conn, room_id)
+    conn.commit()
     return snapshot, personalize_snapshot(snapshot, user_id)

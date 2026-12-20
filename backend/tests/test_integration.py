@@ -122,6 +122,12 @@ def test_third_user_blocked_and_realtime_ws_broadcast(client: TestClient) -> Non
 
     assert client.post("/api/rooms/join", json={"invite_code": invite_code}, headers=h2).status_code == 200
 
+    # Existing member rejoining a full room is idempotent (FR-002 -> 200, not 409)
+    rejoin = client.post("/api/rooms/join", json={"invite_code": invite_code}, headers=h1)
+    assert rejoin.status_code == 200
+    assert rejoin.json()["id"] == room_id
+    assert rejoin.json()["member_count"] == 2
+
     # Guest 3 cannot join a 2-person room
     g3_join = client.post("/api/rooms/join", json={"invite_code": invite_code}, headers=h3)
     assert g3_join.status_code == 409
@@ -219,6 +225,15 @@ def test_security_idor_forged_token_ws_auth_and_sqli(
     forged_resp = client.get(f"/api/rooms/{room_id}", headers=forged_headers)
     assert forged_resp.status_code == 401
     assert forged_resp.json()["code"] == "invalid_token"
+
+    # 3b. Non-ASCII token in WS auth frame is cleanly rejected with 1008 (not 500)
+    try:
+        with client.websocket_connect(f"/ws/rooms/{room_id}") as ws_non_ascii:
+            ws_non_ascii.send_json({"type": "auth", "token": "é.é"})
+            ws_non_ascii.receive_json()
+        assert False, "Non-ASCII WS token must be rejected"
+    except WebSocketDisconnect as exc:
+        assert exc.code == 1008
 
     # 4. WebSocket rejects malformed first auth message with 1008
     try:

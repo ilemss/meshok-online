@@ -38,11 +38,12 @@ class Settings(BaseSettings):
 
     def validate_runtime_security(self) -> None:
         """Fail fast in production mode when APP_SECRET is missing, weak, or a placeholder."""
+        secret = self.app_secret.strip()
         if not self.dev_auth and (
-            self.app_secret in INSECURE_DEFAULT_SECRETS or len(self.app_secret) < 32
+            secret in INSECURE_DEFAULT_SECRETS or len(secret) < 32
         ):
             raise RuntimeError(
-                "APP_SECRET must be at least 32 characters and not a default placeholder when DEV_AUTH=false."
+                "APP_SECRET must be at least 32 non-whitespace characters and not a default placeholder when DEV_AUTH=false."
             )
 
 

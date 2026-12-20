@@ -134,8 +134,8 @@ def decode_access_token(token: str, secret: str) -> TokenPayload:
     if not token or "." not in token:
         raise AppError(401, "invalid_token", "Требуется авторизация.")
     body, sig_part = token.split(".", 1)
-    expected_sig = hmac.new(secret.encode("utf-8"), body.encode("ascii"), hashlib.sha256).digest()
     try:
+        expected_sig = hmac.new(secret.encode("utf-8"), body.encode("ascii"), hashlib.sha256).digest()
         actual_sig = _b64url_decode(sig_part)
         if not hmac.compare_digest(expected_sig, actual_sig):
             raise AppError(401, "invalid_token", "Недействительный токен сессии.")

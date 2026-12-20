@@ -128,8 +128,11 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
         payload: JoinRoomIn,
         token: TokenPayload = Depends(current_token),
     ) -> RoomStateOut:
-        with get_conn(settings.database_url) as conn:
-            snapshot, state = join_room_by_code(conn, token.user_id, payload.invite_code)
+        def _join() -> tuple:
+            with get_conn(settings.database_url) as conn:
+                return join_room_by_code(conn, token.user_id, payload.invite_code)
+
+        snapshot, state = await asyncio.to_thread(_join)
         await ws_manager.broadcast_snapshot(snapshot)
         return state
 
@@ -144,8 +147,11 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
         payload: AddMovieIn,
         token: TokenPayload = Depends(current_token),
     ) -> RoomStateOut:
-        with get_conn(settings.database_url) as conn:
-            snapshot, state = add_movie(conn, room_id, token.user_id, payload.title)
+        def _add() -> tuple:
+            with get_conn(settings.database_url) as conn:
+                return add_movie(conn, room_id, token.user_id, payload.title)
+
+        snapshot, state = await asyncio.to_thread(_add)
         await ws_manager.broadcast_snapshot(snapshot)
         return state
 
@@ -154,8 +160,11 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
         room_id: UUID,
         token: TokenPayload = Depends(current_token),
     ) -> RoomStateOut:
-        with get_conn(settings.database_url) as conn:
-            snapshot, state = draw_movie(conn, room_id, token.user_id)
+        def _draw() -> tuple:
+            with get_conn(settings.database_url) as conn:
+                return draw_movie(conn, room_id, token.user_id)
+
+        snapshot, state = await asyncio.to_thread(_draw)
         await ws_manager.broadcast_snapshot(snapshot)
         return state
 
@@ -174,8 +183,12 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
             if not isinstance(raw_token, str):
                 raise AppError(401, "invalid_ws_auth", "Требуется токен авторизации.")
             payload = decode_access_token(raw_token, settings.app_secret)
-            with get_conn(settings.database_url) as conn:
-                initial_state = get_room_state(conn, room_id, payload.user_id, touch_seen=False)
+
+            def _load_initial() -> RoomStateOut:
+                with get_conn(settings.database_url) as conn:
+                    return get_room_state(conn, room_id, payload.user_id, touch_seen=False)
+
+            initial_state = await asyncio.to_thread(_load_initial)
         except (AppError, asyncio.TimeoutError, json.JSONDecodeError, ValueError):
             await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
             return

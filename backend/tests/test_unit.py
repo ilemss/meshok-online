@@ -5,7 +5,6 @@ import hmac
 import json
 from pathlib import Path
 import sys
-import time
 from urllib.parse import urlencode
 from fastapi.testclient import TestClient
 import pytest
@@ -14,7 +13,7 @@ BACKEND_DIR = Path(__file__).resolve().parents[1]
 if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
-from app.auth import verify_telegram_init_data
+from app.auth import decode_access_token, verify_telegram_init_data
 from app.config import Settings
 from app.domain import AppError, can_draw_round, normalize_invite_code, normalize_movie_title
 from app.main import create_app
@@ -98,6 +97,12 @@ def test_verify_telegram_init_data_valid_and_invalid() -> None:
         verify_telegram_init_data(signed, "", now_ts=now)
     assert tok_err.value.code == "bot_token_missing"
 
+    # Non-ASCII Bearer token returns 401 invalid_token rather than UnicodeEncodeError
+    with pytest.raises(AppError) as non_ascii_err:
+        decode_access_token("é.é", "test-secret-key-at-least-32-characters-long")
+    assert non_ascii_err.value.status_code == 401
+    assert non_ascii_err.value.code == "invalid_token"
+
 
 def test_production_security_guard_rejects_default_or_short_secret() -> None:
     # Default config without .env must keep DEV_AUTH disabled and fail fast on app lifespan start
@@ -114,6 +119,9 @@ def test_production_security_guard_rejects_default_or_short_secret() -> None:
 
     with pytest.raises(RuntimeError):
         Settings(_env_file=None, dev_auth=False, app_secret="short-secret").validate_runtime_security()
+
+    with pytest.raises(RuntimeError):
+        Settings(_env_file=None, dev_auth=False, app_secret=" " * 40).validate_runtime_security()
 
     with pytest.raises(RuntimeError):
         Settings(
