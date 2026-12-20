@@ -1,0 +1,202 @@
+"""FastAPI entry point exposing REST endpoints and WebSocket room hub."""
+
+import asyncio
+from contextlib import asynccontextmanager
+import json
+from uuid import UUID
+from fastapi import Depends, FastAPI, Header, Request, WebSocket, WebSocketDisconnect, status
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+
+from .auth import (
+    DEV_PROFILES,
+    TokenPayload,
+    create_access_token,
+    decode_access_token,
+    verify_telegram_init_data,
+)
+from .config import Settings, get_settings
+from .db import ensure_schema, get_conn
+from .domain import AppError
+from .schemas import (
+    AddMovieIn,
+    AuthConfigOut,
+    AuthSessionOut,
+    DevLoginIn,
+    JoinRoomIn,
+    RoomStateOut,
+    RoomSummaryOut,
+    TelegramLoginIn,
+    UserOut,
+)
+from .service import (
+    add_movie,
+    create_room,
+    draw_movie,
+    get_room_state,
+    get_user_by_id,
+    join_room_by_code,
+    list_user_rooms,
+    upsert_user,
+)
+from .ws import ConnectionManager
+
+
+def create_app(custom_settings: Settings | None = None) -> FastAPI:
+    """Create and configure a FastAPI application instance."""
+    settings = custom_settings or get_settings()
+    ws_manager = ConnectionManager()
+
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI):
+        settings.validate_runtime_security()
+        ensure_schema(settings.database_url)
+        yield
+
+    application = FastAPI(title="Meshok Online API", version="1.0.0", lifespan=lifespan)
+    application.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.cors_origin_list,
+        allow_credentials=False,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+
+    @application.exception_handler(AppError)
+    async def app_error_handler(_request: Request, exc: AppError) -> JSONResponse:
+        return JSONResponse(
+            status_code=exc.status_code,
+            content={"code": exc.code, "detail": exc.message},
+        )
+
+    def current_token(authorization: str | None = Header(default=None)) -> TokenPayload:
+        if not authorization or not authorization.startswith("Bearer "):
+            raise AppError(401, "missing_bearer", "Требуется авторизация.")
+        raw_token = authorization.removeprefix("Bearer ").strip()
+        return decode_access_token(raw_token, settings.app_secret)
+
+    @application.get("/api/health")
+    def health() -> dict[str, str]:
+        with get_conn(settings.database_url) as conn:
+            with conn.cursor() as cur:
+                cur.execute("SELECT 1")
+        return {"status": "ok"}
+
+    @application.get("/api/auth/config", response_model=AuthConfigOut)
+    def auth_config() -> AuthConfigOut:
+        return AuthConfigOut(
+            dev_auth=settings.dev_auth,
+            bot_username=settings.telegram_bot_username,
+        )
+
+    @application.post("/api/auth/dev", response_model=AuthSessionOut)
+    def auth_dev(payload: DevLoginIn) -> AuthSessionOut:
+        if not settings.dev_auth:
+            raise AppError(403, "dev_auth_disabled", "DEV-вход отключён.")
+        tg_id, display_name, username = DEV_PROFILES[payload.dev_key]
+        with get_conn(settings.database_url) as conn:
+            user = upsert_user(conn, tg_id, display_name, username)
+        token = create_access_token(user.id, user.telegram_user_id, settings.app_secret)
+        return AuthSessionOut(access_token=token, user=user)
+
+    @application.post("/api/auth/telegram", response_model=AuthSessionOut)
+    def auth_telegram(payload: TelegramLoginIn) -> AuthSessionOut:
+        tg_user = verify_telegram_init_data(payload.init_data, settings.telegram_bot_token)
+        with get_conn(settings.database_url) as conn:
+            user = upsert_user(conn, tg_user.telegram_user_id, tg_user.display_name, tg_user.username)
+        token = create_access_token(user.id, user.telegram_user_id, settings.app_secret)
+        return AuthSessionOut(access_token=token, user=user)
+
+    @application.get("/api/auth/me", response_model=UserOut)
+    def auth_me(token: TokenPayload = Depends(current_token)) -> UserOut:
+        with get_conn(settings.database_url) as conn:
+            return get_user_by_id(conn, token.user_id)
+
+    @application.get("/api/rooms", response_model=list[RoomSummaryOut])
+    def get_rooms(token: TokenPayload = Depends(current_token)) -> list[RoomSummaryOut]:
+        with get_conn(settings.database_url) as conn:
+            return list_user_rooms(conn, token.user_id)
+
+    @application.post("/api/rooms", response_model=RoomStateOut, status_code=201)
+    def post_room(token: TokenPayload = Depends(current_token)) -> RoomStateOut:
+        with get_conn(settings.database_url) as conn:
+            _snap, state = create_room(conn, token.user_id)
+        return state
+
+    @application.post("/api/rooms/join", response_model=RoomStateOut)
+    async def post_join_room(
+        payload: JoinRoomIn,
+        token: TokenPayload = Depends(current_token),
+    ) -> RoomStateOut:
+        with get_conn(settings.database_url) as conn:
+            snapshot, state = join_room_by_code(conn, token.user_id, payload.invite_code)
+        await ws_manager.broadcast_snapshot(snapshot)
+        return state
+
+    @application.get("/api/rooms/{room_id}", response_model=RoomStateOut)
+    def get_room(room_id: UUID, token: TokenPayload = Depends(current_token)) -> RoomStateOut:
+        with get_conn(settings.database_url) as conn:
+            return get_room_state(conn, room_id, token.user_id)
+
+    @application.post("/api/rooms/{room_id}/movies", response_model=RoomStateOut, status_code=201)
+    async def post_movie(
+        room_id: UUID,
+        payload: AddMovieIn,
+        token: TokenPayload = Depends(current_token),
+    ) -> RoomStateOut:
+        with get_conn(settings.database_url) as conn:
+            snapshot, state = add_movie(conn, room_id, token.user_id, payload.title)
+        await ws_manager.broadcast_snapshot(snapshot)
+        return state
+
+    @application.post("/api/rooms/{room_id}/draw", response_model=RoomStateOut)
+    async def post_draw(
+        room_id: UUID,
+        token: TokenPayload = Depends(current_token),
+    ) -> RoomStateOut:
+        with get_conn(settings.database_url) as conn:
+            snapshot, state = draw_movie(conn, room_id, token.user_id)
+        await ws_manager.broadcast_snapshot(snapshot)
+        return state
+
+    @application.websocket("/ws/rooms/{room_id}")
+    async def room_ws(
+        websocket: WebSocket,
+        room_id: UUID,
+    ) -> None:
+        await websocket.accept()
+        try:
+            raw_auth = await asyncio.wait_for(websocket.receive_text(), timeout=5.0)
+            auth_msg = json.loads(raw_auth)
+            if not isinstance(auth_msg, dict) or auth_msg.get("type") != "auth":
+                raise AppError(401, "invalid_ws_auth", "Требуется авторизация WebSocket.")
+            raw_token = auth_msg.get("token")
+            if not isinstance(raw_token, str):
+                raise AppError(401, "invalid_ws_auth", "Требуется токен авторизации.")
+            payload = decode_access_token(raw_token, settings.app_secret)
+            with get_conn(settings.database_url) as conn:
+                initial_state = get_room_state(conn, room_id, payload.user_id, touch_seen=False)
+        except (AppError, asyncio.TimeoutError, json.JSONDecodeError, ValueError):
+            await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
+            return
+        except WebSocketDisconnect:
+            return
+
+        await ws_manager.connect(room_id, websocket, payload.user_id)
+        try:
+            await websocket.send_json(
+                {"type": "room_state", "room": initial_state.model_dump(mode="json")}
+            )
+            while True:
+                msg = await websocket.receive_text()
+                if msg == "ping":
+                    await websocket.send_json({"type": "pong"})
+        except WebSocketDisconnect:
+            pass
+        finally:
+            ws_manager.disconnect(room_id, websocket)
+
+    return application
+
+
+app = create_app()
