@@ -4,7 +4,7 @@ import type { RoomSummary } from "../types";
 
 interface RoomsModalProps {
   rooms: RoomSummary[];
-  activeRoomId: string;
+  activeRoomId: string | null;
   busy: boolean;
   error: string | null;
   onSelectRoom: (roomId: string) => Promise<void>;

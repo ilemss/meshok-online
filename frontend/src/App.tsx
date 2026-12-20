@@ -148,24 +148,47 @@ export function App() {
     let reconnectTimer: number | null = null;
     let pingTimer: number | null = null;
     let attempt = 0;
+    let hadDisconnect = false;
+
+    const resyncRoom = () => {
+      void getRoom(token, activeRoomId)
+        .then((fresh) => {
+          if (!disposed) {
+            setActiveRoom(fresh);
+          }
+        })
+        .catch((err) => {
+          if (!disposed) {
+            setGlobalError(
+              err instanceof Error ? err.message : "Не удалось обновить состояние комнаты.",
+            );
+          }
+        });
+    };
 
     const connect = () => {
       if (disposed) return;
-      socket = new WebSocket(buildRoomWsUrl(activeRoomId));
+      const ws = new WebSocket(buildRoomWsUrl(activeRoomId));
+      socket = ws;
 
-      socket.onopen = () => {
-        if (disposed) return;
-        socket?.send(JSON.stringify({ type: "auth", token }));
+      ws.onopen = () => {
+        if (disposed || socket !== ws) return;
+        ws.send(JSON.stringify({ type: "auth", token }));
+
+        if (hadDisconnect) {
+          hadDisconnect = false;
+          resyncRoom();
+        }
 
         pingTimer = window.setInterval(() => {
-          if (socket?.readyState === WebSocket.OPEN) {
-            socket.send("ping");
+          if (ws.readyState === WebSocket.OPEN) {
+            ws.send("ping");
           }
         }, 25000);
       };
 
-      socket.onmessage = (event) => {
-        if (disposed) return;
+      ws.onmessage = (event) => {
+        if (disposed || socket !== ws) return;
         try {
           const data = JSON.parse(event.data as string) as { type?: string; room?: RoomState };
           if (data.type === "room_state" && data.room && data.room.id === activeRoomId) {
@@ -178,9 +201,10 @@ export function App() {
         }
       };
 
-      socket.onclose = (event) => {
-        if (disposed) return;
+      ws.onclose = (event) => {
+        if (disposed || socket !== ws) return;
         setWsConnected(false);
+        hadDisconnect = true;
         if (pingTimer !== null) {
           window.clearInterval(pingTimer);
           pingTimer = null;
@@ -194,10 +218,35 @@ export function App() {
       };
     };
 
+    const handleResume = () => {
+      if (disposed) return;
+      resyncRoom();
+      if (
+        !socket ||
+        (socket.readyState !== WebSocket.OPEN && socket.readyState !== WebSocket.CONNECTING)
+      ) {
+        if (reconnectTimer !== null) {
+          window.clearTimeout(reconnectTimer);
+          reconnectTimer = null;
+        }
+        connect();
+      }
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        handleResume();
+      }
+    };
+
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    window.addEventListener("online", handleResume);
     connect();
 
     return () => {
       disposed = true;
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      window.removeEventListener("online", handleResume);
       if (reconnectTimer !== null) window.clearTimeout(reconnectTimer);
       if (pingTimer !== null) window.clearInterval(pingTimer);
       socket?.close();
@@ -341,6 +390,31 @@ export function App() {
     );
   }
 
+  if (!user && !config) {
+    return (
+      <main className="relative mx-auto flex min-h-screen max-w-md items-center justify-center p-4">
+        {backdropGlow}
+        <div
+          data-testid="boot-error-screen"
+          className="glass-panel w-full rounded-3xl p-6 text-center shadow-2xl"
+        >
+          <div className="mb-2 text-3xl">🍿</div>
+          <h1 className="text-xl font-bold text-white">Не удалось подключиться</h1>
+          <p className="mt-2 text-sm text-slate-300">
+            {globalError || "Нет связи с сервером. Проверьте подключение и попробуйте снова."}
+          </p>
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="mt-5 inline-flex min-h-[46px] w-full items-center justify-center rounded-2xl bg-gradient-to-r from-amber-400 via-amber-500 to-yellow-500 px-4 text-sm font-extrabold text-stone-950 shadow-lg hover:from-amber-300 hover:to-yellow-400"
+          >
+            Повторить
+          </button>
+        </div>
+      </main>
+    );
+  }
+
   if (!user && config && !config.dev_auth) {
     const botLink = pendingInvite
       ? `https://t.me/${config.bot_username}?startapp=${encodeURIComponent(pendingInvite)}`
@@ -363,6 +437,11 @@ export function App() {
           >
             Открыть в Telegram
           </a>
+          {globalError && (
+            <p className="mt-3 rounded-xl border border-rose-500/40 bg-rose-950/60 px-3 py-2 text-xs text-rose-200">
+              {globalError}
+            </p>
+          )}
         </div>
       </main>
     );
@@ -506,10 +585,10 @@ export function App() {
         />
       )}
 
-      {showRoomsModal && activeRoom && (
+      {showRoomsModal && (
         <RoomsModal
           rooms={rooms}
-          activeRoomId={activeRoom.id}
+          activeRoomId={activeRoom?.id ?? null}
           busy={busy}
           error={globalError}
           onSelectRoom={handleSelectRoom}
