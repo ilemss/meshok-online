@@ -1,13 +1,8 @@
-import { execSync } from "node:child_process";
 import { expect, test } from "@playwright/test";
+import { truncateTestDatabase } from "./test-env";
 
-const TEST_DSN = "postgresql://meshok_user:meshok_password@localhost:5433/meshok_test_db";
-
-test.beforeAll(() => {
-  execSync(
-    `py -c "import psycopg; conn=psycopg.connect('${TEST_DSN}', autocommit=True); conn.execute('TRUNCATE TABLE movies, rounds, room_members, rooms, users RESTART IDENTITY CASCADE'); conn.close()"`,
-    { stdio: "inherit" },
-  );
+test.beforeEach(() => {
+  truncateTestDatabase();
 });
 
 test("P1 end-to-end: onboarding, 2 partners + 3rd blocked, hidden bag, WS draw, reload persistence", async ({

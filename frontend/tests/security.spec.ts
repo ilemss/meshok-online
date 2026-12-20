@@ -1,13 +1,8 @@
-import { execSync } from "node:child_process";
 import { expect, test } from "@playwright/test";
-
-const TEST_DSN = "postgresql://meshok_user:meshok_password@localhost:5433/meshok_test_db";
+import { truncateTestDatabase } from "./test-env";
 
 test.beforeEach(() => {
-  execSync(
-    `py -c "import psycopg; conn=psycopg.connect('${TEST_DSN}', autocommit=True); conn.execute('TRUNCATE TABLE movies, rounds, room_members, rooms, users RESTART IDENTITY CASCADE'); conn.close()"`,
-    { stdio: "inherit" },
-  );
+  truncateTestDatabase();
 });
 
 test("Security E2E: <script>/<img> XSS payload renders as literal text and WS URL contains no token", async ({
