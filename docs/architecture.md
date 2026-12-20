@@ -48,7 +48,7 @@ flowchart LR
 * `GET /api/rooms/{room_id}` — снимок состояния комнаты (используется и при возврате WebView из фона).
 * `POST /api/rooms/{room_id}/movies` — добавление фильма в текущий раунд (`collecting`), затем рассылка нового снимка по WebSocket.
 * `POST /api/rooms/{room_id}/draw` — атомарный розыгрыш под `SELECT ... FOR UPDATE` на строке `rooms`: выбирает случайный `movies WHERE room_id = $1 AND in_bag = TRUE`, переводит его в `in_bag = FALSE`, закрывает раунд (`drawn`), тут же создаёт следующий раунд (`collecting`) и рассылает снимок по WebSocket.
-* `WS /ws/rooms/{room_id}?token=...` — канал обновлений комнаты; при подключении шлёт актуальный снимок состояния, никогда не передаёт названия невыпавших фильмов.
+* `WS /ws/rooms/{room_id}` — канал обновлений комнаты с авторизацией первым JSON-сообщением `{"type": "auth", "token": "..."}` (токен не передаётся в query string и не попадает в access-логи); при успешной авторизации сразу шлёт актуальный снимок состояния, никогда не передаёт названия невыпавших фильмов.
 
 ### Инвариант приватности ответа (`RoomState`)
 Сервер отдаёт клиенту только: `id`, `invite_code`, `bag_count` (целое число), `members` (имя и `has_added_current_round`), `current_round` (`round_number`, `status`, `can_draw`, `my_added_in_round`), `last_draw` (`round_number`, `title`, `drawn_at`) или `null`. Названия фильмов в мешке (`in_bag = TRUE`) в API не возвращаются никогда.

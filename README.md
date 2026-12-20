@@ -14,7 +14,7 @@
 
 ## Стек
 
-* **Бэкенд:** Python 3.14, FastAPI, `psycopg 3`, PostgreSQL 16, WebSocket.
+* **Бэкенд:** Python 3.12+ (тестировалось на 3.14), FastAPI, `psycopg 3`, PostgreSQL 16, WebSocket.
 * **Фронтенд:** React 19, TypeScript, Vite, Tailwind CSS.
 * **Тесты:** `pytest` (unit + integration против реального PostgreSQL), Playwright (E2E в 2–3 параллельных контекстах браузера).
 
@@ -24,7 +24,7 @@
 * `backend/tests/` — unit-тесты, интеграционные тесты (приватность, гонка `draw`, IDOR, подделка токена, SQLi).
 * `frontend/src/` — интерфейс `P1`, синхронизация по WebSocket, неблокирующая загрузка Telegram SDK.
 * `frontend/tests/` — Playwright E2E (`p1.spec.ts` и `security.spec.ts`).
-* `scripts/run_tests.py` — единый скрипт запуска всех проверок одной командой.
+* `scripts/run_tests.py` — единый кроссплатформенный скрипт запуска всех проверок одной командой (`scripts/start_e2e_backend.py` автоматически создаёт `meshok_test_db` для E2E на отдельных портах `8001`/`5174`).
 * `docs/` — спецификация (`spec.md`), архитектура (`architecture.md`), `adr/adr-001.md`, план тестов (`test-plan.md`), `ai-feature.md`, `plan.md`, `tasks.md`.
 * [`SECURITY.md`](SECURITY.md) — результаты самопроверки безопасности (ключи, XSS/SQLi, авторизация/IDOR, найденные и исправленные проблемы).
 
@@ -41,7 +41,7 @@
 
 ```bash
 cp .env.example .env
-py -m pip install -r backend/requirements.txt
+py -m pip install -r backend/requirements.txt      # Linux/macOS: python3 -m pip install -r backend/requirements.txt
 npm --prefix frontend install
 npx --prefix frontend playwright install chromium
 ```
@@ -57,7 +57,11 @@ docker compose up -d --wait
 Запустить бэкенд (в первом терминале):
 
 ```bash
+# Windows
 py -m uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8000 --reload
+
+# Linux / macOS
+python3 -m uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8000 --reload
 ```
 
 Запустить фронтенд (во втором терминале):
@@ -72,7 +76,7 @@ npm --prefix frontend run dev
 
 ## Запуск всех автотестов одной командой
 
-Запускает контейнер PostgreSQL, unit/integration/security-тесты бэкенда (`pytest`), проверку типов и сборку фронта (`tsc + vite build`) и оба Playwright E2E-сценария (`P1` + `Security XSS/WS`):
+Запускает контейнер PostgreSQL, unit/integration/security-тесты бэкенда (`pytest`), проверку типов и сборку фронта (`tsc + vite build`) и оба Playwright E2E-сценария (`P1` + `Security XSS/WS`, изолированные на портах `8001`/`5174`, чтобы не конфликтовать с запущенными dev-серверами):
 
 ```bash
 # Windows
