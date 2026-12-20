@@ -1,0 +1,526 @@
+import { useCallback, useEffect, useState } from "react";
+import { Layers, LogOut, ShieldAlert } from "lucide-react";
+import {
+  ApiError,
+  addMovie,
+  buildRoomWsUrl,
+  createRoom,
+  drawMovie,
+  getAuthConfig,
+  getMe,
+  getRoom,
+  getStoredToken,
+  joinRoom,
+  listRooms,
+  loginDev,
+  loginTelegram,
+  setStoredToken,
+} from "./api";
+import { OnboardingView } from "./components/OnboardingView";
+import { RoomsModal } from "./components/RoomsModal";
+import { RoomView } from "./components/RoomView";
+import {
+  clearStartInviteFromUrl,
+  getStartInviteCode,
+  getTelegramInitData,
+  notifyTelegramReady,
+} from "./telegram";
+import type { AuthConfig, DevProfileKey, RoomState, RoomSummary, User } from "./types";
+
+export function App() {
+  const [config, setConfig] = useState<AuthConfig | null>(null);
+  const [token, setToken] = useState<string | null>(null);
+  const [user, setUser] = useState<User | null>(null);
+  const [rooms, setRooms] = useState<RoomSummary[]>([]);
+  const [activeRoom, setActiveRoom] = useState<RoomState | null>(null);
+  const [pendingInvite, setPendingInvite] = useState<string>(() => getStartInviteCode());
+
+  const [booting, setBooting] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [submittingMovie, setSubmittingMovie] = useState(false);
+  const [drawing, setDrawing] = useState(false);
+  const [wsConnected, setWsConnected] = useState(false);
+  const [showRoomsModal, setShowRoomsModal] = useState(false);
+
+  const [globalError, setGlobalError] = useState<string | null>(null);
+  const [roomFullMessage, setRoomFullMessage] = useState<string | null>(null);
+
+  const hydrateAfterAuth = useCallback(
+    async (activeToken: string, inviteCodeToJoin: string) => {
+      const userRooms = await listRooms(activeToken);
+      setRooms(userRooms);
+
+      if (inviteCodeToJoin) {
+        try {
+          const joined = await joinRoom(activeToken, inviteCodeToJoin);
+          setActiveRoom(joined);
+          setRoomFullMessage(null);
+          setPendingInvite("");
+          clearStartInviteFromUrl();
+          setRooms(await listRooms(activeToken));
+          return;
+        } catch (err) {
+          clearStartInviteFromUrl();
+          setPendingInvite("");
+          if (err instanceof ApiError && err.code === "room_full") {
+            setRoomFullMessage(err.detail);
+            return;
+          }
+          setGlobalError(err instanceof Error ? err.message : "Не удалось войти по приглашению.");
+        }
+      }
+
+      if (userRooms.length > 0) {
+        const latest = await getRoom(activeToken, userRooms[0].id);
+        setActiveRoom(latest);
+      } else {
+        setActiveRoom(null);
+      }
+    },
+    [],
+  );
+
+  useEffect(() => {
+    notifyTelegramReady();
+    let cancelled = false;
+
+    async function boot() {
+      try {
+        const authCfg = await getAuthConfig();
+        if (cancelled) return;
+        setConfig(authCfg);
+
+        const initialInvite = getStartInviteCode();
+        setPendingInvite(initialInvite);
+
+        const savedToken = getStoredToken();
+        if (savedToken) {
+          try {
+            const me = await getMe(savedToken);
+            if (cancelled) return;
+            setToken(savedToken);
+            setUser(me);
+            await hydrateAfterAuth(savedToken, initialInvite);
+            return;
+          } catch (err) {
+            if (err instanceof ApiError && err.status === 401) {
+              setStoredToken(null);
+            } else {
+              throw err;
+            }
+          }
+        }
+
+        const initData = getTelegramInitData();
+        if (initData) {
+          const session = await loginTelegram(initData);
+          if (cancelled) return;
+          setStoredToken(session.access_token);
+          setToken(session.access_token);
+          setUser(session.user);
+          await hydrateAfterAuth(session.access_token, initialInvite);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setGlobalError(err instanceof Error ? err.message : "Ошибка загрузки приложения.");
+        }
+      } finally {
+        if (!cancelled) setBooting(false);
+      }
+    }
+
+    void boot();
+    return () => {
+      cancelled = true;
+    };
+  }, [hydrateAfterAuth]);
+
+  const activeRoomId = activeRoom?.id ?? null;
+
+  useEffect(() => {
+    if (!token || !activeRoomId) {
+      setWsConnected(false);
+      return;
+    }
+
+    let disposed = false;
+    let socket: WebSocket | null = null;
+    let reconnectTimer: number | null = null;
+    let pingTimer: number | null = null;
+    let attempt = 0;
+
+    const connect = () => {
+      if (disposed) return;
+      socket = new WebSocket(buildRoomWsUrl(activeRoomId));
+
+      socket.onopen = () => {
+        if (disposed) return;
+        socket?.send(JSON.stringify({ type: "auth", token }));
+
+        pingTimer = window.setInterval(() => {
+          if (socket?.readyState === WebSocket.OPEN) {
+            socket.send("ping");
+          }
+        }, 25000);
+      };
+
+      socket.onmessage = (event) => {
+        if (disposed) return;
+        try {
+          const data = JSON.parse(event.data as string) as { type?: string; room?: RoomState };
+          if (data.type === "room_state" && data.room && data.room.id === activeRoomId) {
+            setWsConnected(true);
+            attempt = 0;
+            setActiveRoom(data.room);
+          }
+        } catch {
+          // Ignore malformed control frames.
+        }
+      };
+
+      socket.onclose = (event) => {
+        if (disposed) return;
+        setWsConnected(false);
+        if (pingTimer !== null) {
+          window.clearInterval(pingTimer);
+          pingTimer = null;
+        }
+        if (event.code === 1008) {
+          return;
+        }
+        const delay = Math.min(1000 * 2 ** attempt, 5000);
+        attempt += 1;
+        reconnectTimer = window.setTimeout(connect, delay);
+      };
+    };
+
+    connect();
+
+    return () => {
+      disposed = true;
+      if (reconnectTimer !== null) window.clearTimeout(reconnectTimer);
+      if (pingTimer !== null) window.clearInterval(pingTimer);
+      socket?.close();
+    };
+  }, [token, activeRoomId]);
+
+  async function handleDevLogin(devKey: DevProfileKey) {
+    setBusy(true);
+    setGlobalError(null);
+    try {
+      const session = await loginDev(devKey);
+      setStoredToken(session.access_token);
+      setToken(session.access_token);
+      setUser(session.user);
+      await hydrateAfterAuth(session.access_token, pendingInvite);
+    } catch (err) {
+      setGlobalError(err instanceof Error ? err.message : "Не удалось выполнить вход.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function handleLogout() {
+    setStoredToken(null);
+    setToken(null);
+    setUser(null);
+    setRooms([]);
+    setActiveRoom(null);
+    setRoomFullMessage(null);
+    setGlobalError(null);
+  }
+
+  async function handleCreateRoom() {
+    if (!token) return;
+    setBusy(true);
+    setGlobalError(null);
+    setRoomFullMessage(null);
+    try {
+      const created = await createRoom(token);
+      setActiveRoom(created);
+      setShowRoomsModal(false);
+      setRooms(await listRooms(token));
+    } catch (err) {
+      setGlobalError(err instanceof Error ? err.message : "Не удалось создать мешок.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleJoinRoom(code: string) {
+    if (!token) return;
+    setBusy(true);
+    setGlobalError(null);
+    setRoomFullMessage(null);
+    try {
+      const joined = await joinRoom(token, code);
+      setActiveRoom(joined);
+      setShowRoomsModal(false);
+      setRooms(await listRooms(token));
+    } catch (err) {
+      if (err instanceof ApiError && err.code === "room_full") {
+        setShowRoomsModal(false);
+        setRoomFullMessage(err.detail);
+      } else {
+        setGlobalError(err instanceof Error ? err.message : "Не удалось войти в мешок.");
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleSelectRoom(roomId: string) {
+    if (!token) return;
+    setBusy(true);
+    setGlobalError(null);
+    setRoomFullMessage(null);
+    try {
+      const loaded = await getRoom(token, roomId);
+      setActiveRoom(loaded);
+      setShowRoomsModal(false);
+      setRooms(await listRooms(token));
+    } catch (err) {
+      setGlobalError(err instanceof Error ? err.message : "Не удалось открыть мешок.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleAddMovie(title: string): Promise<boolean> {
+    if (!token || !activeRoom) return false;
+    setSubmittingMovie(true);
+    setGlobalError(null);
+    try {
+      const updated = await addMovie(token, activeRoom.id, title);
+      setActiveRoom(updated);
+      return true;
+    } catch (err) {
+      setGlobalError(err instanceof Error ? err.message : "Не удалось добавить фильм.");
+      return false;
+    } finally {
+      setSubmittingMovie(false);
+    }
+  }
+
+  async function handleDrawMovie() {
+    if (!token || !activeRoom) return;
+    setDrawing(true);
+    setGlobalError(null);
+    try {
+      const updated = await drawMovie(token, activeRoom.id);
+      setActiveRoom(updated);
+    } catch (err) {
+      setGlobalError(err instanceof Error ? err.message : "Не удалось вытянуть фильм.");
+    } finally {
+      setDrawing(false);
+    }
+  }
+
+  async function handleOpenRoomsModal() {
+    setGlobalError(null);
+    setShowRoomsModal(true);
+    if (token) {
+      try {
+        setRooms(await listRooms(token));
+      } catch (err) {
+        setGlobalError(err instanceof Error ? err.message : "Не удалось обновить список мешков.");
+      }
+    }
+  }
+
+  const backdropGlow = (
+    <div className="pointer-events-none fixed inset-x-0 top-0 -z-10 mx-auto h-80 max-w-md rounded-full bg-amber-500/10 blur-3xl" />
+  );
+
+  if (booting) {
+    return (
+      <main className="relative mx-auto flex min-h-screen max-w-md items-center justify-center p-4">
+        {backdropGlow}
+        <div className="text-sm text-amber-200/70">Загружаем мешок...</div>
+      </main>
+    );
+  }
+
+  if (!user && config && !config.dev_auth) {
+    const botLink = pendingInvite
+      ? `https://t.me/${config.bot_username}?startapp=${encodeURIComponent(pendingInvite)}`
+      : `https://t.me/${config.bot_username}`;
+    return (
+      <main className="relative mx-auto flex min-h-screen max-w-md items-center justify-center p-4">
+        {backdropGlow}
+        <div
+          data-testid="telegram-only-fallback"
+          className="glass-panel w-full rounded-3xl p-6 text-center shadow-2xl"
+        >
+          <div className="mb-2 text-3xl">🍿</div>
+          <h1 className="text-xl font-bold text-white">Откройте в Telegram</h1>
+          <p className="mt-2 text-sm text-slate-300">
+            Мешок онлайн работает внутри Telegram Mini App, чтобы узнавать ваш аккаунт без паролей.
+          </p>
+          <a
+            href={botLink}
+            className="mt-5 inline-flex min-h-[46px] w-full items-center justify-center rounded-2xl bg-gradient-to-r from-amber-400 via-amber-500 to-yellow-500 px-4 text-sm font-extrabold text-stone-950 shadow-lg hover:from-amber-300 hover:to-yellow-400"
+          >
+            Открыть в Telegram
+          </a>
+        </div>
+      </main>
+    );
+  }
+
+  if (!user) {
+    return (
+      <main className="relative mx-auto flex min-h-screen max-w-md items-center justify-center p-4">
+        {backdropGlow}
+        <div className="glass-panel w-full rounded-3xl p-6 shadow-2xl">
+          <div className="mb-1 text-2xl">🍿</div>
+          <h1 className="text-xl font-bold text-white">Мешок онлайн (DEV)</h1>
+          <p className="mt-1 text-sm text-slate-300">
+            Выберите тестовый профиль для локального показа на двух устройствах:
+          </p>
+          {pendingInvite && (
+            <p className="mt-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
+              После входа откроется приглашение: <strong>{pendingInvite}</strong>
+            </p>
+          )}
+          <div className="mt-5 space-y-2.5">
+            {(
+              [
+                ["partner1", "Войти как Партнёр 1"],
+                ["partner2", "Войти как Партнёр 2"],
+                ["guest3", "Войти как Гость 3"],
+              ] as const
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                data-testid={`dev-login-${key}`}
+                disabled={busy}
+                onClick={() => void handleDevLogin(key)}
+                className="min-h-[46px] w-full rounded-2xl border border-white/10 bg-white/5 px-4 text-sm font-semibold text-white transition hover:border-amber-400/50 hover:bg-amber-500/10 disabled:opacity-50"
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          {globalError && (
+            <p className="mt-3 rounded-xl border border-rose-500/40 bg-rose-950/60 px-3 py-2 text-xs text-rose-200">
+              {globalError}
+            </p>
+          )}
+        </div>
+      </main>
+    );
+  }
+
+  return (
+    <main className="relative mx-auto flex min-h-screen max-w-md flex-col px-4 py-4">
+      {backdropGlow}
+      <header className="mb-4 flex items-center justify-between">
+        <div className="flex items-center gap-2.5">
+          <span className="flex h-9 w-9 items-center justify-center rounded-2xl border border-amber-500/30 bg-amber-500/15 text-lg shadow">
+            🍿
+          </span>
+          <div>
+            <h1 className="text-base font-extrabold tracking-tight text-white">Мешок онлайн</h1>
+            <div data-testid="current-user-name" className="text-[11px] text-amber-200/75">
+              {user.display_name}
+            </div>
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          {rooms.length > 0 && (
+            <button
+              type="button"
+              data-testid="open-rooms-modal-btn"
+              onClick={() => void handleOpenRoomsModal()}
+              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 text-xs font-semibold text-amber-200 transition hover:bg-amber-500/20"
+            >
+              <Layers className="h-3.5 w-3.5 text-amber-400" />
+              Мои мешки ({rooms.length})
+            </button>
+          )}
+          {config?.dev_auth && (
+            <button
+              type="button"
+              data-testid="logout-btn"
+              onClick={handleLogout}
+              title="Сменить аккаунт"
+              className="inline-flex min-h-[36px] items-center rounded-xl border border-white/10 bg-white/5 px-2.5 text-xs text-slate-300 hover:bg-white/10 hover:text-white"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+            </button>
+          )}
+        </div>
+      </header>
+
+      {roomFullMessage ? (
+        <div
+          data-testid="room-full-screen"
+          className="glass-panel rounded-3xl border-rose-500/40 p-6 text-center shadow-2xl"
+        >
+          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-500/20 text-rose-300">
+            <ShieldAlert className="h-6 w-6" />
+          </div>
+          <h2 className="text-base font-bold text-white">Доступ в комнату ограничен</h2>
+          <p className="mt-2 text-sm text-slate-300">{roomFullMessage}</p>
+          <div className="mt-5 space-y-2.5">
+            <button
+              type="button"
+              data-testid="create-own-after-full-btn"
+              disabled={busy}
+              onClick={() => void handleCreateRoom()}
+              className="min-h-[46px] w-full rounded-2xl bg-gradient-to-r from-amber-400 via-amber-500 to-yellow-500 px-4 text-sm font-extrabold text-stone-950 hover:from-amber-300 hover:to-yellow-400 disabled:opacity-50"
+            >
+              Создать свой мешок
+            </button>
+            {rooms.length > 0 && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void handleSelectRoom(rooms[0].id)}
+                className="min-h-[42px] w-full rounded-xl border border-white/10 bg-white/5 px-4 text-xs font-medium text-slate-200 hover:bg-white/10"
+              >
+                Вернуться в свой мешок
+              </button>
+            )}
+          </div>
+        </div>
+      ) : activeRoom ? (
+        <RoomView
+          key={activeRoom.id}
+          room={activeRoom}
+          wsConnected={wsConnected}
+          onAddMovie={handleAddMovie}
+          onDrawMovie={handleDrawMovie}
+          submittingMovie={submittingMovie}
+          drawing={drawing}
+          error={globalError}
+        />
+      ) : (
+        <OnboardingView
+          onCreateRoom={handleCreateRoom}
+          onJoinRoom={handleJoinRoom}
+          busy={busy}
+          error={globalError}
+        />
+      )}
+
+      {showRoomsModal && activeRoom && (
+        <RoomsModal
+          rooms={rooms}
+          activeRoomId={activeRoom.id}
+          busy={busy}
+          error={globalError}
+          onSelectRoom={handleSelectRoom}
+          onCreateRoom={handleCreateRoom}
+          onJoinRoom={handleJoinRoom}
+          onClose={() => {
+            setGlobalError(null);
+            setShowRoomsModal(false);
+          }}
+        />
+      )}
+    </main>
+  );
+}

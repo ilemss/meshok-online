@@ -1,0 +1,24 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+body {
+  min-height: 100vh;
+  background-color: #0c0b10;
+}
+
+.glass-panel {
+  background: rgba(24, 23, 31, 0.78);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+.bg-paper-texture {
+  background-color: #fbf7ee;
+  background-image:
+    radial-gradient(rgba(180, 146, 92, 0.22) 0.75px, transparent 0.75px),
+    radial-gradient(rgba(180, 146, 92, 0.14) 0.75px, #fbf7ee 0.75px);
+  background-size: 16px 16px;
+  background-position: 0 0, 8px 8px;
+}
