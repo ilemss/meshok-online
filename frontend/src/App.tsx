@@ -17,6 +17,7 @@ import {
   loginTelegram,
   setStoredToken,
 } from "./api";
+import { trackEvent } from "./analytics";
 import { OnboardingView } from "./components/OnboardingView";
 import { RoomsModal } from "./components/RoomsModal";
 import { RoomView } from "./components/RoomView";
@@ -55,6 +56,7 @@ export function App() {
         try {
           const joined = await joinRoom(activeToken, inviteCodeToJoin);
           setActiveRoom(joined);
+          trackEvent("sack_joined");
           setRoomFullMessage(null);
           setPendingInvite("");
           clearStartInviteFromUrl();
@@ -304,6 +306,7 @@ export function App() {
     try {
       const created = await createRoom(token);
       setActiveRoom(created);
+      trackEvent("sack_created");
       setShowRoomsModal(false);
       setRooms(await listRooms(token));
     } catch (err) {
@@ -321,6 +324,7 @@ export function App() {
     try {
       const joined = await joinRoom(token, code);
       setActiveRoom(joined);
+      trackEvent("sack_joined");
       setShowRoomsModal(false);
       setRooms(await listRooms(token));
     } catch (err) {
@@ -359,6 +363,7 @@ export function App() {
     try {
       const updated = await addMovie(token, activeRoom.id, title);
       setActiveRoom(updated);
+      trackEvent("movie_added");
       return true;
     } catch (err) {
       setGlobalError(err instanceof Error ? err.message : "Не удалось добавить фильм.");
@@ -375,6 +380,7 @@ export function App() {
     try {
       const updated = await drawMovie(token, activeRoom.id);
       setActiveRoom(updated);
+      trackEvent("draw_completed");
     } catch (err) {
       setGlobalError(err instanceof Error ? err.message : "Не удалось вытянуть фильм.");
     } finally {
