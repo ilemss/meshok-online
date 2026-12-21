@@ -437,129 +437,231 @@ export function App() {
       ? `https://t.me/${config.bot_username}?startapp=${encodeURIComponent(pendingInvite)}`
       : `https://t.me/${config.bot_username}`;
     return (
-      <main className="relative mx-auto min-h-screen max-w-3xl px-4 py-10 sm:py-14">
+      <main className="relative min-h-screen w-full bg-[#0b0b0f] text-slate-100">
         {backdropGlow}
         <div
           data-testid="telegram-only-fallback"
-          className="relative z-10 space-y-6"
+          className="relative z-10 mx-auto max-w-6xl px-5 py-8 sm:px-8 lg:px-10"
         >
-          {/* Hero */}
-          <section className="glass-panel rounded-3xl p-6 text-center shadow-2xl sm:p-10">
-            <div className="mx-auto mb-3 inline-flex items-center gap-2 rounded-full border border-amber-400/30 bg-amber-400/10 px-3 py-1 text-xs font-semibold text-amber-200">
-              <span>🍿</span>
-              <span>Для пар · бесплатно и без регистрации</span>
+          {/* Header */}
+          <header className="flex items-center justify-between border-b border-white/10 pb-5">
+            <div className="flex items-center gap-2.5">
+              <span className="text-2xl" aria-hidden="true">🍿</span>
+              <span className="text-lg font-extrabold tracking-tight text-white">Мешок онлайн</span>
             </div>
-            <h1 className="text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
-              Перестаньте спорить, что посмотреть на вечер
-            </h1>
-            <p className="mx-auto mt-3 max-w-xl text-sm leading-relaxed text-slate-300 sm:text-base">
-              Каждый партнёр втайне закидывает по одному фильму в общий закрытый мешок, а сервис случайно вытягивает один вариант. Остальные фильмы остаются на следующие вечера.
-            </p>
-            <div className="mx-auto mt-6 flex max-w-md flex-col gap-3 sm:flex-row">
+            <div className="flex items-center gap-3">
+              <a
+                href="#how"
+                className="hidden text-sm font-medium text-slate-300 transition hover:text-white sm:inline"
+              >
+                Как работает
+              </a>
+              <a
+                href="#faq"
+                className="hidden text-sm font-medium text-slate-300 transition hover:text-white sm:inline"
+              >
+                Вопросы
+              </a>
               <button
                 type="button"
                 disabled={busy}
                 onClick={handleGuestLogin}
-                className="inline-flex min-h-[48px] flex-1 items-center justify-center rounded-2xl bg-gradient-to-r from-amber-400 via-amber-500 to-yellow-500 px-5 text-sm font-extrabold text-stone-950 shadow-lg hover:from-amber-300 hover:to-yellow-400 disabled:opacity-60"
+                className="rounded-xl bg-amber-400 px-4 py-2 text-sm font-bold text-stone-950 transition hover:bg-amber-300 disabled:opacity-60"
               >
-                {busy ? "Заходим..." : "Начать в браузере"}
+                Открыть
               </button>
-              <a
-                href={botLink}
-                className="inline-flex min-h-[48px] items-center justify-center rounded-2xl border border-white/15 bg-white/5 px-5 text-xs font-semibold text-slate-200 hover:bg-white/10"
-              >
-                Открыть в Telegram
-              </a>
             </div>
-            <p className="mt-4 text-[11px] text-slate-400">
-              Без ФИО, email и паролей — используется только анонимный идентификатор сессии.
+          </header>
+
+          {/* Hero: О продукте */}
+          <section className="grid items-center gap-10 py-14 lg:grid-cols-12 lg:py-20">
+            <div className="lg:col-span-7">
+              <p className="text-sm font-semibold uppercase tracking-wider text-amber-400">
+                Сервис для пар · бесплатно
+              </p>
+              <h1 className="mt-3 text-4xl font-extrabold leading-[1.1] tracking-tight text-white sm:text-5xl lg:text-6xl">
+                Фильм на вечер выбирает мешок, а не спор
+              </h1>
+              <p className="mt-5 max-w-2xl text-lg leading-relaxed text-slate-300">
+                Вы и ваш партнёр втайне добавляете по одному фильму в общий закрытый список. Сервис случайно вытягивает один вариант — честно, без торга и бесконечного скролла.
+              </p>
+              <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={handleGuestLogin}
+                  className="inline-flex min-h-[54px] items-center justify-center rounded-2xl bg-amber-400 px-7 text-base font-extrabold text-stone-950 transition hover:bg-amber-300 disabled:opacity-60"
+                >
+                  {busy ? "Заходим..." : "Начать в браузере"}
+                </button>
+                <a
+                  href={botLink}
+                  className="inline-flex min-h-[54px] items-center justify-center rounded-2xl border border-white/20 px-6 text-base font-semibold text-white transition hover:bg-white/10"
+                >
+                  Открыть в Telegram
+                </a>
+              </div>
+              <p className="mt-4 text-sm text-slate-400">
+                Без регистрации, ФИО, email и паролей — вход за 1 клик по анонимной сессии.
+              </p>
+              {globalError && (
+                <p className="mt-4 max-w-md rounded-xl border border-rose-500/40 bg-rose-950/60 px-4 py-3 text-sm text-rose-200">
+                  {globalError}
+                </p>
+              )}
+            </div>
+
+            {/* Product preview mockup */}
+            <div className="lg:col-span-5">
+              <div className="rounded-3xl border border-white/15 bg-[#14141b] p-6 shadow-2xl">
+                <div className="flex items-center justify-between border-b border-white/10 pb-4">
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                      Ваш мешок
+                    </p>
+                    <p className="mt-0.5 text-lg font-bold text-white">Раунд 2 · 4 фильма внутри</p>
+                  </div>
+                  <span className="rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-semibold text-emerald-300">
+                    1+1 готово
+                  </span>
+                </div>
+                <div className="mt-5 space-y-3">
+                  <div className="flex items-center justify-between rounded-2xl border border-white/10 bg-black/30 px-4 py-3">
+                    <span className="text-base font-medium text-white">Вы</span>
+                    <span className="text-sm font-semibold text-emerald-300">Фильм скрыт ✓</span>
+                  </div>
+                  <div className="flex items-center justify-between rounded-2xl border border-white/10 bg-black/30 px-4 py-3">
+                    <span className="text-base font-medium text-white">Партнёр</span>
+                    <span className="text-sm font-semibold text-emerald-300">Фильм скрыт ✓</span>
+                  </div>
+                </div>
+                <div className="mt-5 rounded-2xl bg-amber-400 py-3.5 text-center text-base font-extrabold text-stone-950">
+                  Вытянуть фильм!
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* Что решает */}
+          <section className="border-t border-white/10 py-14">
+            <h2 className="text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
+              Что решает «Мешок онлайн»
+            </h2>
+            <div className="mt-8 grid gap-6 md:grid-cols-2">
+              <div className="rounded-2xl border border-rose-500/25 bg-rose-950/20 p-6">
+                <p className="text-sm font-bold uppercase tracking-wider text-rose-300">
+                  Как обычно
+                </p>
+                <ul className="mt-4 space-y-3 text-base leading-relaxed text-slate-200">
+                  <li>— Полчаса споров и «давай что-нибудь другое»</li>
+                  <li>— Один всегда уступает, второй выбирает</li>
+                  <li>— Списки фильмов теряются в чатах и заметках</li>
+                </ul>
+              </div>
+              <div className="rounded-2xl border border-emerald-500/25 bg-emerald-950/20 p-6">
+                <p className="text-sm font-bold uppercase tracking-wider text-emerald-300">
+                  С мешком
+                </p>
+                <ul className="mt-4 space-y-3 text-base leading-relaxed text-slate-200">
+                  <li>— Выбор занимает меньше минуты и не требует торга</li>
+                  <li>— Названия скрыты до розыгрыша — шансы равны</li>
+                  <li>— Невыпавшие фильмы копятся на следующие вечера</li>
+                </ul>
+              </div>
+            </div>
+          </section>
+
+          {/* Как работает */}
+          <section id="how" className="border-t border-white/10 py-14">
+            <h2 className="text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
+              Как это работает
+            </h2>
+            <div className="mt-8 grid gap-6 md:grid-cols-3">
+              <div className="rounded-2xl border border-white/10 bg-[#14141b] p-6">
+                <p className="text-3xl font-black text-amber-400">01</p>
+                <h3 className="mt-3 text-xl font-bold text-white">Создайте комнату</h3>
+                <p className="mt-2 text-base leading-relaxed text-slate-300">
+                  Нажмите «Начать в браузере», создайте мешок и скиньте короткий код партнёру.
+                </p>
+              </div>
+              <div className="rounded-2xl border border-white/10 bg-[#14141b] p-6">
+                <p className="text-3xl font-black text-amber-400">02</p>
+                <h3 className="mt-3 text-xl font-bold text-white">Добавьте тайно по 1 фильму</h3>
+                <p className="mt-2 text-base leading-relaxed text-slate-300">
+                  Впишите свой вариант. Партнёр увидит только, что вы готовы — название останется секретом.
+                </p>
+              </div>
+              <div className="rounded-2xl border border-white/10 bg-[#14141b] p-6">
+                <p className="text-3xl font-black text-amber-400">03</p>
+                <h3 className="mt-3 text-xl font-bold text-white">Вытяните один случайный</h3>
+                <p className="mt-2 text-base leading-relaxed text-slate-300">
+                  Жмите «Вытянуть фильм!». Результат появится сразу на обоих экранах без перезагрузки.
+                </p>
+              </div>
+            </div>
+          </section>
+
+          {/* Частые вопросы (accordion) */}
+          <section id="faq" className="border-t border-white/10 py-14">
+            <h2 className="text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
+              Частые вопросы
+            </h2>
+            <div className="mt-8 space-y-3">
+              <details className="group rounded-2xl border border-white/10 bg-[#14141b] px-6 py-4">
+                <summary className="flex cursor-pointer list-none items-center justify-between text-lg font-semibold text-white">
+                  <span>Нужно ли регистрироваться или оставлять почту?</span>
+                  <span className="ml-4 text-xl text-amber-400 transition group-open:rotate-45">+</span>
+                </summary>
+                <p className="mt-3 text-base leading-relaxed text-slate-300">
+                  Нет. Для входа достаточно нажать «Начать в браузере». В базе сохраняется только анонимный идентификатор сессии (UUID), без ФИО, email и телефона.
+                </p>
+              </details>
+              <details className="group rounded-2xl border border-white/10 bg-[#14141b] px-6 py-4">
+                <summary className="flex cursor-pointer list-none items-center justify-between text-lg font-semibold text-white">
+                  <span>Может ли зайти третий человек?</span>
+                  <span className="ml-4 text-xl text-amber-400 transition group-open:rotate-45">+</span>
+                </summary>
+                <p className="mt-3 text-base leading-relaxed text-slate-300">
+                  Нет, один мешок рассчитан строго на двоих. Третий пользователь увидит экран отказа и сможет создать собственный мешок.
+                </p>
+              </details>
+              <details className="group rounded-2xl border border-white/10 bg-[#14141b] px-6 py-4">
+                <summary className="flex cursor-pointer list-none items-center justify-between text-lg font-semibold text-white">
+                  <span>Увидит ли партнёр мой фильм до розыгрыша?</span>
+                  <span className="ml-4 text-xl text-amber-400 transition group-open:rotate-45">+</span>
+                </summary>
+                <p className="mt-3 text-base leading-relaxed text-slate-300">
+                  Нет. Названия фильмов скрыты и в интерфейсе, и в ответах сервера (REST и WebSocket) до момента розыгрыша.
+                </p>
+              </details>
+              <details className="group rounded-2xl border border-white/10 bg-[#14141b] px-6 py-4">
+                <summary className="flex cursor-pointer list-none items-center justify-between text-lg font-semibold text-white">
+                  <span>Что будет, если мы нажмём «Вытянуть» одновременно?</span>
+                  <span className="ml-4 text-xl text-amber-400 transition group-open:rotate-45">+</span>
+                </summary>
+                <p className="mt-3 text-base leading-relaxed text-slate-300">
+                  Розыгрыш защищён транзакцией на уровне базы данных (`SELECT ... FOR UPDATE`). Сработает ровно один выбор, и оба экрана покажут один и тот же фильм.
+                </p>
+              </details>
+            </div>
+          </section>
+
+          {/* Bottom CTA */}
+          <section className="border-t border-white/10 py-14 text-center">
+            <h2 className="text-2xl font-extrabold text-white sm:text-3xl">
+              Готовы выбрать фильм за 1 минуту?
+            </h2>
+            <p className="mt-3 text-base text-slate-300">
+              Откройте мешок прямо сейчас — ссылка на комнату будет готова сразу.
             </p>
-            {globalError && (
-              <p className="mx-auto mt-3 max-w-md rounded-xl border border-rose-500/40 bg-rose-950/60 px-3 py-2 text-xs text-rose-200">
-                {globalError}
-              </p>
-            )}
-          </section>
-
-          {/* How it works */}
-          <section className="grid gap-3 sm:grid-cols-3">
-            <div className="glass-panel rounded-2xl p-4">
-              <div className="mb-2 inline-flex h-7 w-7 items-center justify-center rounded-full bg-amber-400/20 text-xs font-bold text-amber-300">
-                1
-              </div>
-              <h2 className="text-sm font-bold text-white">Создайте мешок</h2>
-              <p className="mt-1 text-xs leading-relaxed text-slate-300">
-                Нажмите «Начать», получите короткий код комнаты и отправьте его партнёру.
-              </p>
-            </div>
-            <div className="glass-panel rounded-2xl p-4">
-              <div className="mb-2 inline-flex h-7 w-7 items-center justify-center rounded-full bg-amber-400/20 text-xs font-bold text-amber-300">
-                2
-              </div>
-              <h2 className="text-sm font-bold text-white">Добавьте тайно 1+1</h2>
-              <p className="mt-1 text-xs leading-relaxed text-slate-300">
-                Каждый вписывает по одному фильму. Названия скрыты друг от друга до розыгрыша.
-              </p>
-            </div>
-            <div className="glass-panel rounded-2xl p-4">
-              <div className="mb-2 inline-flex h-7 w-7 items-center justify-center rounded-full bg-amber-400/20 text-xs font-bold text-amber-300">
-                3
-              </div>
-              <h2 className="text-sm font-bold text-white">Вытяните фильм</h2>
-              <p className="mt-1 text-xs leading-relaxed text-slate-300">
-                Результат появится одновременно на обоих экранах. Остальные фильмы копятся в мешке.
-              </p>
-            </div>
-          </section>
-
-          {/* Benefits */}
-          <section className="glass-panel rounded-3xl p-5 sm:p-6">
-            <h2 className="text-base font-bold text-white">Почему это работает</h2>
-            <div className="mt-3 grid gap-3 sm:grid-cols-3">
-              <div>
-                <p className="text-xs font-semibold text-amber-300">Честно и тайно</p>
-                <p className="mt-1 text-xs leading-relaxed text-slate-300">
-                  Никто не видит чужой вариант до вытягивания — нет торга и споров.
-                </p>
-              </div>
-              <div>
-                <p className="text-xs font-semibold text-amber-300">Быстро с телефона</p>
-                <p className="mt-1 text-xs leading-relaxed text-slate-300">
-                  Открывается по ссылке за пару секунд, без скачивания приложения.
-                </p>
-              </div>
-              <div>
-                <p className="text-xs font-semibold text-amber-300">Накопительный эффект</p>
-                <p className="mt-1 text-xs leading-relaxed text-slate-300">
-                  Выпавший фильм убирается, а невыбранные остаются на следующие вечера.
-                </p>
-              </div>
-            </div>
-          </section>
-
-          {/* FAQ */}
-          <section className="glass-panel rounded-3xl p-5 sm:p-6">
-            <h2 className="text-base font-bold text-white">Частые вопросы</h2>
-            <div className="mt-3 space-y-3 text-xs">
-              <div>
-                <p className="font-semibold text-slate-100">Нужно ли регистрироваться?</p>
-                <p className="mt-0.5 text-slate-400">
-                  Нет. Для входа достаточно нажать «Начать в браузере» — мешок привяжется к вашей анонимной сессии.
-                </p>
-              </div>
-              <div>
-                <p className="font-semibold text-slate-100">Может ли зайти третий человек?</p>
-                <p className="mt-0.5 text-slate-400">
-                  Нет, один мешок рассчитан строго на двоих. Третий получит предложение создать свой мешок.
-                </p>
-              </div>
-              <div>
-                <p className="font-semibold text-slate-100">Что происходит при одновременном нажатии «Вытянуть»?</p>
-                <p className="mt-0.5 text-slate-400">
-                  Срабатывает ровно один розыгрыш на сервере — оба партнёра видят один и тот же фильм.
-                </p>
-              </div>
-            </div>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={handleGuestLogin}
+              className="mt-6 inline-flex min-h-[54px] items-center justify-center rounded-2xl bg-amber-400 px-8 text-base font-extrabold text-stone-950 transition hover:bg-amber-300 disabled:opacity-60"
+            >
+              {busy ? "Заходим..." : "Начать в браузере"}
+            </button>
           </section>
         </div>
       </main>
