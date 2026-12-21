@@ -437,7 +437,7 @@ export function App() {
       ? `https://t.me/${config.bot_username}?startapp=${encodeURIComponent(pendingInvite)}`
       : `https://t.me/${config.bot_username}`;
     return (
-      <main className="relative min-h-screen w-full bg-[#0b0b0f] text-slate-100">
+      <main className="relative min-h-screen w-full bg-[#181a24] text-slate-100">
         {backdropGlow}
         <div
           data-testid="telegram-only-fallback"
@@ -513,7 +513,7 @@ export function App() {
 
             {/* Product preview mockup */}
             <div className="lg:col-span-5">
-              <div className="rounded-3xl border border-white/15 bg-[#14141b] p-6 shadow-2xl">
+              <div className="rounded-3xl border border-white/15 bg-[#222532] p-6 shadow-2xl">
                 <div className="flex items-center justify-between border-b border-white/10 pb-4">
                   <div>
                     <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
@@ -577,21 +577,21 @@ export function App() {
               Как это работает
             </h2>
             <div className="mt-8 grid gap-6 md:grid-cols-3">
-              <div className="rounded-2xl border border-white/10 bg-[#14141b] p-6">
+              <div className="rounded-2xl border border-white/15 bg-[#222532] p-6">
                 <p className="text-3xl font-black text-amber-400">01</p>
                 <h3 className="mt-3 text-xl font-bold text-white">Создайте комнату</h3>
                 <p className="mt-2 text-base leading-relaxed text-slate-300">
                   Нажмите «Начать в браузере», создайте мешок и скиньте короткий код партнёру.
                 </p>
               </div>
-              <div className="rounded-2xl border border-white/10 bg-[#14141b] p-6">
+              <div className="rounded-2xl border border-white/15 bg-[#222532] p-6">
                 <p className="text-3xl font-black text-amber-400">02</p>
                 <h3 className="mt-3 text-xl font-bold text-white">Добавьте тайно по 1 фильму</h3>
                 <p className="mt-2 text-base leading-relaxed text-slate-300">
                   Впишите свой вариант. Партнёр увидит только, что вы готовы — название останется секретом.
                 </p>
               </div>
-              <div className="rounded-2xl border border-white/10 bg-[#14141b] p-6">
+              <div className="rounded-2xl border border-white/15 bg-[#222532] p-6">
                 <p className="text-3xl font-black text-amber-400">03</p>
                 <h3 className="mt-3 text-xl font-bold text-white">Вытяните один случайный</h3>
                 <p className="mt-2 text-base leading-relaxed text-slate-300">
@@ -607,16 +607,16 @@ export function App() {
               Частые вопросы
             </h2>
             <div className="mt-8 space-y-3">
-              <details className="group rounded-2xl border border-white/10 bg-[#14141b] px-6 py-4">
+              <details className="group rounded-2xl border border-white/15 bg-[#222532] px-6 py-4">
                 <summary className="flex cursor-pointer list-none items-center justify-between text-lg font-semibold text-white">
                   <span>Нужно ли регистрироваться или оставлять почту?</span>
                   <span className="ml-4 text-xl text-amber-400 transition group-open:rotate-45">+</span>
                 </summary>
                 <p className="mt-3 text-base leading-relaxed text-slate-300">
-                  Нет. Для входа достаточно нажать «Начать в браузере». В базе сохраняется только анонимный идентификатор сессии (UUID), без ФИО, email и телефона.
+                  Нет. Для входа достаточно нажать «Начать в браузере». Мы не просим ФИО, email или телефон — всё работает анонимно.
                 </p>
               </details>
-              <details className="group rounded-2xl border border-white/10 bg-[#14141b] px-6 py-4">
+              <details className="group rounded-2xl border border-white/15 bg-[#222532] px-6 py-4">
                 <summary className="flex cursor-pointer list-none items-center justify-between text-lg font-semibold text-white">
                   <span>Может ли зайти третий человек?</span>
                   <span className="ml-4 text-xl text-amber-400 transition group-open:rotate-45">+</span>
@@ -625,22 +625,22 @@ export function App() {
                   Нет, один мешок рассчитан строго на двоих. Третий пользователь увидит экран отказа и сможет создать собственный мешок.
                 </p>
               </details>
-              <details className="group rounded-2xl border border-white/10 bg-[#14141b] px-6 py-4">
+              <details className="group rounded-2xl border border-white/15 bg-[#222532] px-6 py-4">
                 <summary className="flex cursor-pointer list-none items-center justify-between text-lg font-semibold text-white">
                   <span>Увидит ли партнёр мой фильм до розыгрыша?</span>
                   <span className="ml-4 text-xl text-amber-400 transition group-open:rotate-45">+</span>
                 </summary>
                 <p className="mt-3 text-base leading-relaxed text-slate-300">
-                  Нет. Названия фильмов скрыты и в интерфейсе, и в ответах сервера (REST и WebSocket) до момента розыгрыша.
+                  Нет. Названия фильмов скрыты до момента розыгрыша — никто не сможет подсмотреть.
                 </p>
               </details>
-              <details className="group rounded-2xl border border-white/10 bg-[#14141b] px-6 py-4">
+              <details className="group rounded-2xl border border-white/15 bg-[#222532] px-6 py-4">
                 <summary className="flex cursor-pointer list-none items-center justify-between text-lg font-semibold text-white">
                   <span>Что будет, если мы нажмём «Вытянуть» одновременно?</span>
                   <span className="ml-4 text-xl text-amber-400 transition group-open:rotate-45">+</span>
                 </summary>
                 <p className="mt-3 text-base leading-relaxed text-slate-300">
-                  Розыгрыш защищён транзакцией на уровне базы данных (`SELECT ... FOR UPDATE`). Сработает ровно один выбор, и оба экрана покажут один и тот же фильм.
+                  Сработает ровно один выбор, и оба экрана покажут один и тот же фильм.
                 </p>
               </details>
             </div>
@@ -791,6 +791,7 @@ export function App() {
           key={activeRoom.id}
           room={activeRoom}
           wsConnected={wsConnected}
+          onBack={() => setActiveRoom(null)}
           onAddMovie={handleAddMovie}
           onDrawMovie={handleDrawMovie}
           submittingMovie={submittingMovie}

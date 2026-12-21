@@ -18,10 +18,20 @@ export function OnboardingView({
   const [inviteCode, setInviteCode] = useState("");
   const [shaking, setShaking] = useState(false);
 
+  function extractInviteCode(raw: string): string {
+    const trimmed = raw.trim();
+    const match = trimmed.match(/[?&]startapp=([A-Za-z0-9_-]+)/i);
+    if (match?.[1]) {
+      return match[1].toUpperCase();
+    }
+    return trimmed.toUpperCase();
+  }
+
   async function handleJoinSubmit(event: FormEvent) {
     event.preventDefault();
-    if (!inviteCode.trim() || busy) return;
-    await onJoinRoom(inviteCode);
+    const normalized = extractInviteCode(inviteCode);
+    if (!normalized || busy) return;
+    await onJoinRoom(normalized);
   }
 
   function triggerShake() {
@@ -70,10 +80,10 @@ export function OnboardingView({
             type="text"
             data-testid="join-code-input"
             value={inviteCode}
-            onChange={(e) => setInviteCode(e.target.value.toUpperCase())}
-            placeholder="Например, AB12CD34"
-            maxLength={16}
-            className="min-h-[44px] flex-1 rounded-xl border border-white/10 bg-[#0c0b10] px-3.5 text-sm uppercase tracking-wider text-white placeholder-slate-500 focus:border-amber-400 focus:outline-none"
+            onChange={(e) => setInviteCode(extractInviteCode(e.target.value))}
+            placeholder="Код или ссылка (AB12CD34)"
+            maxLength={128}
+            className="min-h-[44px] flex-1 rounded-xl border border-white/15 bg-[#141620] px-3.5 text-sm uppercase tracking-wider text-white placeholder-slate-500 focus:border-amber-400 focus:outline-none"
           />
           <button
             type="submit"

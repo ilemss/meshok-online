@@ -54,14 +54,14 @@ export function AnalyticsWidgets() {
             setFeedbackSent(false);
             setFeedbackError(null);
           }}
-          className="rounded-full border border-white/15 bg-[#181622]/90 px-3.5 py-2 text-xs font-semibold text-slate-100 shadow-lg backdrop-blur hover:bg-white/10"
+          className="rounded-full border border-white/15 bg-[#222532]/90 px-3.5 py-2 text-xs font-semibold text-slate-100 shadow-lg backdrop-blur hover:bg-white/10"
         >
           Отзыв
         </button>
       </div>
 
       {!cookieAck && (
-        <div className="fixed bottom-4 left-4 right-24 z-40 max-w-md rounded-2xl border border-white/15 bg-[#181622]/95 p-3 text-xs text-slate-300 shadow-xl backdrop-blur">
+        <div className="fixed bottom-4 left-4 right-24 z-40 max-w-md rounded-2xl border border-white/15 bg-[#222532]/95 p-3 text-xs text-slate-300 shadow-xl backdrop-blur">
           <p className="leading-relaxed">
             Мы используем cookie и Яндекс Метрику для анонимной аналитики.{" "}
             <button
@@ -84,7 +84,7 @@ export function AnalyticsWidgets() {
 
       {showFeedback && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-sm rounded-3xl border border-white/15 bg-[#181622] p-5 text-slate-100 shadow-2xl">
+          <div className="w-full max-w-sm rounded-3xl border border-white/15 bg-[#222532] p-5 text-slate-100 shadow-2xl">
             <div className="flex items-center justify-between">
               <h2 className="text-base font-bold">Короткий отзыв</h2>
               <button
@@ -151,7 +151,7 @@ export function AnalyticsWidgets() {
 
       {showPrivacy && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-sm rounded-3xl border border-white/15 bg-[#181622] p-5 text-xs leading-relaxed text-slate-300 shadow-2xl">
+          <div className="w-full max-w-sm rounded-3xl border border-white/15 bg-[#222532] p-5 text-xs leading-relaxed text-slate-300 shadow-2xl">
             <h2 className="text-base font-bold text-white">Политика конфиденциальности</h2>
             <p className="mt-2">
               «Мешок онлайн» <strong className="text-white">не собирает</strong> ФИО, email, номер телефона или пароли.

@@ -4,14 +4,14 @@
 
 body {
   min-height: 100vh;
-  background-color: #0c0b10;
+  background-color: #181a24;
 }
 
 .glass-panel {
-  background: rgba(24, 23, 31, 0.78);
+  background: rgba(34, 37, 50, 0.85);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(255, 255, 255, 0.09);
+  border: 1px solid rgba(255, 255, 255, 0.13);
 }
 
 .bg-paper-texture {

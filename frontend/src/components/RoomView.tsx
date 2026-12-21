@@ -1,11 +1,12 @@
 import { useState, type FormEvent } from "react";
-import { Check, Copy, Dices, EyeOff, Lock, Sparkles, Wifi, WifiOff } from "lucide-react";
+import { ArrowLeft, Check, Copy, Dices, EyeOff, Lock, Sparkles, Wifi, WifiOff, X } from "lucide-react";
 import type { RoomState } from "../types";
 import { SackVisual } from "./SackVisual";
 
 interface RoomViewProps {
   room: RoomState;
   wsConnected: boolean;
+  onBack: () => void;
   onAddMovie: (title: string) => Promise<boolean>;
   onDrawMovie: () => Promise<void>;
   submittingMovie: boolean;
@@ -16,6 +17,7 @@ interface RoomViewProps {
 export function RoomView({
   room,
   wsConnected,
+  onBack,
   onAddMovie,
   onDrawMovie,
   submittingMovie,
@@ -26,6 +28,11 @@ export function RoomView({
   const [copied, setCopied] = useState(false);
   const [isShaking, setIsShaking] = useState(false);
   const [droppingNote, setDroppingNote] = useState(false);
+  const [dismissedDrawKey, setDismissedDrawKey] = useState<string | null>(null);
+
+  const lastDrawKey = room.last_draw
+    ? `${room.last_draw.round_number}:${room.last_draw.title}`
+    : null;
 
   const inviteUrl = `${window.location.origin}/?startapp=${room.invite_code}`;
 
@@ -72,8 +79,19 @@ export function RoomView({
 
   return (
     <div className="space-y-4 animate-fadeIn">
-      <div className="glass-panel flex items-center justify-between rounded-2xl px-3.5 py-2 text-xs">
+      <div className="glass-panel flex items-center justify-between gap-2 rounded-2xl px-3 py-2 text-xs">
         <div className="flex items-center gap-2 text-slate-300">
+          <button
+            type="button"
+            data-testid="room-back-btn"
+            onClick={onBack}
+            title="На главную"
+            aria-label="Назад"
+            className="inline-flex min-h-[28px] items-center gap-1 rounded-lg border border-white/10 bg-white/5 px-2 py-1 text-slate-200 transition hover:bg-white/10"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">Назад</span>
+          </button>
           <span>
             Код:{" "}
             <strong data-testid="invite-code" className="font-mono text-amber-300">
@@ -109,12 +127,21 @@ export function RoomView({
         onShakeClick={triggerShake}
       />
 
-      {room.last_draw && (
+      {room.last_draw && lastDrawKey !== dismissedDrawKey && (
         <div
           data-testid="last-draw-card"
           className="bg-paper-texture relative rounded-2xl border-2 border-[#d3a554] p-5 text-center text-stone-900 shadow-2xl animate-unfold"
         >
-          <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-stone-500">
+          <button
+            type="button"
+            data-testid="dismiss-draw-card-btn"
+            onClick={() => setDismissedDrawKey(lastDrawKey)}
+            aria-label="Скрыть записку"
+            className="absolute right-2.5 top-2.5 inline-flex h-7 w-7 items-center justify-center rounded-full text-stone-500 transition hover:bg-stone-900/10 hover:text-stone-800"
+          >
+            <X className="h-4 w-4" />
+          </button>
+          <div className="flex items-center justify-between pr-6 text-[11px] font-semibold uppercase tracking-wider text-stone-500">
             <span>#раунд {room.last_draw.round_number}</span>
             <span className="text-amber-800">🎬 Сегодня смотрим</span>
           </div>
@@ -186,7 +213,7 @@ export function RoomView({
                   placeholder="Например, Интерстеллар"
                   maxLength={200}
                   disabled={submittingMovie}
-                  className="min-h-[46px] flex-1 rounded-xl border border-white/15 bg-[#0c0b10] px-3.5 text-sm text-white placeholder-slate-500 focus:border-amber-400 focus:outline-none disabled:opacity-60"
+                  className="min-h-[46px] flex-1 rounded-xl border border-white/15 bg-[#141620] px-3.5 text-sm text-white placeholder-slate-500 focus:border-amber-400 focus:outline-none disabled:opacity-60"
                 />
                 <button
                   type="submit"
