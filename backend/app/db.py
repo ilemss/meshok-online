@@ -59,6 +59,25 @@ CREATE INDEX IF NOT EXISTS idx_movies_room_bag
 
 CREATE INDEX IF NOT EXISTS idx_room_members_user_seen
     ON room_members (user_id, last_seen_at DESC);
+
+CREATE TABLE IF NOT EXISTS events (
+    id BIGSERIAL PRIMARY KEY,
+    event_name VARCHAR(64) NOT NULL,
+    session_id VARCHAR(64),
+    utm_source VARCHAR(64),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_events_name_created
+    ON events (event_name, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS feedback (
+    id BIGSERIAL PRIMARY KEY,
+    message VARCHAR(1000) NOT NULL,
+    session_id VARCHAR(64),
+    consent_accepted BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
 """
 
 

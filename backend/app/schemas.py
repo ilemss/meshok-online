@@ -106,3 +106,26 @@ class RoomSummaryOut(BaseModel):
     partner_names: list[str]
     can_draw: bool
     last_seen_at: datetime
+
+
+class EventIn(BaseModel):
+    """Anonymous product analytics event."""
+
+    event_name: Literal[
+        "landing_view",
+        "sack_created",
+        "sack_joined",
+        "movie_added",
+        "draw_completed",
+        "feedback_sent",
+    ]
+    session_id: str | None = Field(default=None, max_length=64)
+    utm_source: str | None = Field(default=None, max_length=64)
+
+
+class FeedbackIn(BaseModel):
+    """Anonymous user feedback payload."""
+
+    message: str = Field(..., min_length=1, max_length=1000)
+    session_id: str | None = Field(default=None, max_length=64)
+    consent_accepted: bool = Field(...)

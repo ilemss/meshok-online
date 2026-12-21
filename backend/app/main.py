@@ -24,6 +24,8 @@ from .schemas import (
     AuthConfigOut,
     AuthSessionOut,
     DevLoginIn,
+    EventIn,
+    FeedbackIn,
     GuestLoginIn,
     JoinRoomIn,
     RoomStateOut,
@@ -126,6 +128,31 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
     def auth_me(token: TokenPayload = Depends(current_token)) -> UserOut:
         with get_conn(settings.database_url) as conn:
             return get_user_by_id(conn, token.user_id)
+
+    @application.post("/api/events", status_code=201)
+    def post_event(payload: EventIn) -> dict[str, str]:
+        with get_conn(settings.database_url) as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "INSERT INTO events (event_name, session_id, utm_source) VALUES (%s, %s, %s)",
+                    (payload.event_name, payload.session_id, payload.utm_source),
+                )
+        return {"status": "ok"}
+
+    @application.post("/api/feedback", status_code=201)
+    def post_feedback(payload: FeedbackIn) -> dict[str, str]:
+        if not payload.consent_accepted:
+            raise AppError(400, "consent_required", "Подтвердите согласие на обработку обращения.")
+        message = payload.message.strip()
+        if not message:
+            raise AppError(400, "empty_feedback", "Введите текст отзыва.")
+        with get_conn(settings.database_url) as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "INSERT INTO feedback (message, session_id, consent_accepted) VALUES (%s, %s, %s)",
+                    (message, payload.session_id, payload.consent_accepted),
+                )
+        return {"status": "ok"}
 
     @application.get("/api/rooms", response_model=list[RoomSummaryOut])
     def get_rooms(token: TokenPayload = Depends(current_token)) -> list[RoomSummaryOut]:
