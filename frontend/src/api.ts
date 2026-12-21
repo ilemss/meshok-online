@@ -8,6 +8,7 @@ import type {
 } from "./types";
 
 const TOKEN_STORAGE_KEY = "meshok_online_token";
+const API_BASE_URL = (import.meta.env.VITE_API_URL ?? "").replace(/\/+$/, "");
 
 export class ApiError extends Error {
   status: number;
@@ -49,7 +50,7 @@ async function request<T>(
 
   let response: Response;
   try {
-    response = await fetch(path, { ...options, headers });
+    response = await fetch(`${API_BASE_URL}${path}`, { ...options, headers });
   } catch {
     throw new ApiError(0, "network_error", "Нет связи с сервером. Проверьте подключение и попробуйте снова.");
   }
@@ -138,6 +139,10 @@ export function drawMovie(token: string, roomId: string): Promise<RoomState> {
 }
 
 export function buildRoomWsUrl(roomId: string): string {
+  if (API_BASE_URL) {
+    const wsBase = API_BASE_URL.replace(/^http/, "ws");
+    return `${wsBase}/ws/rooms/${roomId}`;
+  }
   const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
   return `${protocol}//${window.location.host}/ws/rooms/${roomId}`;
 }
