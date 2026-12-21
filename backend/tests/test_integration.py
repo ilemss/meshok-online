@@ -267,3 +267,61 @@ def test_security_idor_forged_token_ws_auth_and_sqli(
         dev_blocked = prod_client.post("/api/auth/dev", json={"dev_key": "partner1"})
         assert dev_blocked.status_code == 403
         assert dev_blocked.json()["code"] == "dev_auth_disabled"
+
+
+def test_km4_guest_events_and_feedback(client: TestClient) -> None:
+    # 1. Anonymous guest login returns negative ID and working Bearer token
+    guest_resp = client.post(
+        "/api/auth/guest",
+        json={"session_id": "11111111-2222-3333-4444-555555555555"},
+    )
+    assert guest_resp.status_code == 200, guest_resp.text
+    guest_data = guest_resp.json()
+    assert guest_data["user"]["telegram_user_id"] < 0
+    me_resp = client.get(
+        "/api/auth/me",
+        headers={"Authorization": f"Bearer {guest_data['access_token']}"},
+    )
+    assert me_resp.status_code == 200
+    assert me_resp.json()["id"] == guest_data["user"]["id"]
+
+    # 2. Product analytics events accept known funnel events and reject unknown ones
+    ev_ok = client.post(
+        "/api/events",
+        json={
+            "event_name": "sack_created",
+            "session_id": "11111111-2222-3333-4444-555555555555",
+            "utm_source": "test",
+        },
+    )
+    assert ev_ok.status_code == 201
+    ev_bad = client.post(
+        "/api/events",
+        json={"event_name": "unknown_event"},
+    )
+    assert ev_bad.status_code == 422
+
+    # 3. Feedback enforces explicit consent and non-empty message
+    fb_no_consent = client.post(
+        "/api/feedback",
+        json={"message": "Непонятна кнопка", "consent_accepted": False},
+    )
+    assert fb_no_consent.status_code == 400
+    assert fb_no_consent.json()["code"] == "consent_required"
+
+    fb_empty = client.post(
+        "/api/feedback",
+        json={"message": "   ", "consent_accepted": True},
+    )
+    assert fb_empty.status_code == 400
+    assert fb_empty.json()["code"] == "empty_feedback"
+
+    fb_ok = client.post(
+        "/api/feedback",
+        json={
+            "message": "Удобно, всё быстро",
+            "session_id": "11111111-2222-3333-4444-555555555555",
+            "consent_accepted": True,
+        },
+    )
+    assert fb_ok.status_code == 201

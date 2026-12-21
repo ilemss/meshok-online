@@ -1,13 +1,20 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { sendFeedback } from "../analytics";
 
 const COOKIE_ACK_KEY = "meshok_online_cookie_ack";
+export const OPEN_PRIVACY_EVENT = "meshok:open-privacy";
 
 export function AnalyticsWidgets() {
   const [cookieAck, setCookieAck] = useState(
     () => window.localStorage.getItem(COOKIE_ACK_KEY) === "1",
   );
   const [showPrivacy, setShowPrivacy] = useState(false);
+
+  useEffect(() => {
+    const onOpenPrivacy = () => setShowPrivacy(true);
+    window.addEventListener(OPEN_PRIVACY_EVENT, onOpenPrivacy);
+    return () => window.removeEventListener(OPEN_PRIVACY_EVENT, onOpenPrivacy);
+  }, []);
   const [showFeedback, setShowFeedback] = useState(false);
   const [message, setMessage] = useState("");
   const [consent, setConsent] = useState(false);

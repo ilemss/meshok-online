@@ -17,9 +17,23 @@
 | `draw_completed` | Успешный розыгрыш фильма | Ключевое действие (activation) |
 | `feedback_sent` | Отправка формы «Отзыв» | Качественная обратная связь |
 
-## 3. Главная метрика
-* **Доля пар, дошедших до первого розыгрыша (`draw_completed / sack_created`).**
-* Вторичная продуктовая метрика (для пилота): доля пар, вернувшихся за повторным розыгрышем (`2+` раунда).
+## 3. Главная метрика и SQL-запрос под текущую схему
+* **Текущий ориентир (отношение событий):** `draw_completed / sack_created`.
+* **Ограничение текущей схемы `events`:** хранятся только `id`, `event_name`, `session_id`, `utm_source`, `created_at` (без `room_id`, `round_number` и события повторного визита `session_start`). Поэтому точный подсчёт уникальных **пар**, **2+ раундов** и **возвратов за месяц** станет возможен после расширения схемы следующей итерацией.
+
+```sql
+SELECT
+  COALESCE(utm_source, '(direct)') AS source,
+  COUNT(*) FILTER (WHERE event_name = 'landing_view') AS landing_views,
+  COUNT(*) FILTER (WHERE event_name = 'sack_created') AS sacks_created,
+  COUNT(*) FILTER (WHERE event_name = 'sack_joined') AS sacks_joined,
+  COUNT(*) FILTER (WHERE event_name = 'movie_added') AS movies_added,
+  COUNT(*) FILTER (WHERE event_name = 'draw_completed') AS draws_completed,
+  COUNT(*) FILTER (WHERE event_name = 'feedback_sent') AS feedback_sent
+FROM events
+GROUP BY COALESCE(utm_source, '(direct)')
+ORDER BY landing_views DESC;
+```
 
 ## 4. Состав данных и согласие (ПДн / cookie)
 * **Что собирается:** анонимный `session_id` (UUID), код комнаты, добавленные названия фильмов, обезличенные события воронки (`events`) и технические данные счётчика Яндекс Метрики (cookie, IP, user-agent).

@@ -213,7 +213,7 @@ export function RoomView({
                   placeholder="Например, Интерстеллар"
                   maxLength={200}
                   disabled={submittingMovie}
-                  className="min-h-[46px] flex-1 rounded-xl border border-white/15 bg-[#141620] px-3.5 text-sm text-white placeholder-slate-500 focus:border-amber-400 focus:outline-none disabled:opacity-60"
+                  className="ym-disable-keys ym-hide-content min-h-[46px] flex-1 rounded-xl border border-white/15 bg-[#141620] px-3.5 text-sm text-white placeholder-slate-500 focus:border-amber-400 focus:outline-none disabled:opacity-60"
                 />
                 <button
                   type="submit"

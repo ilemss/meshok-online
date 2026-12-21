@@ -83,7 +83,7 @@ export function OnboardingView({
             onChange={(e) => setInviteCode(extractInviteCode(e.target.value))}
             placeholder="Код или ссылка (AB12CD34)"
             maxLength={128}
-            className="min-h-[44px] flex-1 rounded-xl border border-white/15 bg-[#141620] px-3.5 text-sm uppercase tracking-wider text-white placeholder-slate-500 focus:border-amber-400 focus:outline-none"
+            className="ym-disable-keys ym-hide-content min-h-[44px] flex-1 rounded-xl border border-white/15 bg-[#141620] px-3.5 text-sm uppercase tracking-wider text-white placeholder-slate-500 focus:border-amber-400 focus:outline-none"
           />
           <button
             type="submit"

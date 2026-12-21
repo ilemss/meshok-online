@@ -52,7 +52,7 @@ def clean_db(test_settings: Settings) -> None:
     with psycopg.connect(test_settings.database_url, autocommit=True) as conn:
         with conn.cursor() as cur:
             cur.execute(
-                "TRUNCATE TABLE movies, rounds, room_members, rooms, users RESTART IDENTITY CASCADE"
+                "TRUNCATE TABLE movies, rounds, room_members, rooms, users, events, feedback RESTART IDENTITY CASCADE"
             )
 
 

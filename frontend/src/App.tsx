@@ -18,6 +18,7 @@ import {
   setStoredToken,
 } from "./api";
 import { trackEvent } from "./analytics";
+import { OPEN_PRIVACY_EVENT } from "./components/AnalyticsWidgets";
 import { OnboardingView } from "./components/OnboardingView";
 import { RoomsModal } from "./components/RoomsModal";
 import { RoomView } from "./components/RoomView";
@@ -669,6 +670,17 @@ export function App() {
               {busy ? "Заходим..." : "Начать в браузере"}
             </button>
           </section>
+
+          <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pb-12 pt-6 text-xs text-slate-400">
+            <span>«Мешок онлайн» — выбор фильма для пар без споров</span>
+            <button
+              type="button"
+              onClick={() => window.dispatchEvent(new Event(OPEN_PRIVACY_EVENT))}
+              className="underline decoration-white/30 underline-offset-2 transition hover:text-white"
+            >
+              Политика конфиденциальности
+            </button>
+          </footer>
         </div>
       </main>
     );
