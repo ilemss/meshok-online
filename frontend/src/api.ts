@@ -8,6 +8,7 @@ import type {
 } from "./types";
 
 const TOKEN_STORAGE_KEY = "meshok_online_token";
+const GUEST_SESSION_KEY = "meshok_online_guest_sid";
 const API_BASE_URL = (import.meta.env.VITE_API_URL ?? "").replace(/\/+$/, "");
 
 export class ApiError extends Error {
@@ -93,6 +94,24 @@ export function loginTelegram(initData: string): Promise<AuthSession> {
   return request<AuthSession>("/api/auth/telegram", {
     method: "POST",
     body: JSON.stringify({ init_data: initData }),
+  });
+}
+
+export function loginGuest(displayName?: string): Promise<AuthSession> {
+  let sessionId = window.localStorage.getItem(GUEST_SESSION_KEY);
+  if (!sessionId) {
+    sessionId =
+      typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+        ? crypto.randomUUID()
+        : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+    window.localStorage.setItem(GUEST_SESSION_KEY, sessionId);
+  }
+  return request<AuthSession>("/api/auth/guest", {
+    method: "POST",
+    body: JSON.stringify({
+      session_id: sessionId,
+      display_name: displayName?.trim() || undefined,
+    }),
   });
 }
 

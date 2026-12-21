@@ -2,8 +2,9 @@
 
 import asyncio
 from contextlib import asynccontextmanager
+import hashlib
 import json
-from uuid import UUID
+from uuid import UUID, uuid4
 from fastapi import Depends, FastAPI, Header, Request, WebSocket, WebSocketDisconnect, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -23,6 +24,7 @@ from .schemas import (
     AuthConfigOut,
     AuthSessionOut,
     DevLoginIn,
+    GuestLoginIn,
     JoinRoomIn,
     RoomStateOut,
     RoomSummaryOut,
@@ -75,7 +77,7 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
         raw_token = authorization.removeprefix("Bearer ").strip()
         return decode_access_token(raw_token, settings.app_secret)
 
-    @application.get("/api/health")
+    @application.api_route("/api/health", methods=["GET", "HEAD"])
     def health() -> dict[str, str]:
         with get_conn(settings.database_url) as conn:
             with conn.cursor() as cur:
@@ -104,6 +106,19 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
         tg_user = verify_telegram_init_data(payload.init_data, settings.telegram_bot_token)
         with get_conn(settings.database_url) as conn:
             user = upsert_user(conn, tg_user.telegram_user_id, tg_user.display_name, tg_user.username)
+        token = create_access_token(user.id, user.telegram_user_id, settings.app_secret)
+        return AuthSessionOut(access_token=token, user=user)
+
+    @application.post("/api/auth/guest", response_model=AuthSessionOut)
+    def auth_guest(payload: GuestLoginIn) -> AuthSessionOut:
+        raw_sid = (payload.session_id or "").strip() or str(uuid4())
+        digest = hashlib.sha256(raw_sid.encode("utf-8")).digest()
+        # Use a negative 63-bit integer so anonymous web sessions never collide with Telegram IDs.
+        guest_tg_id = -(int.from_bytes(digest[:8], "big") & 0x7FFFFFFFFFFFFFFF or 1)
+        short_tag = raw_sid.replace("-", "")[:4].upper()
+        name = (payload.display_name or "").strip() or f"Гость {short_tag}"
+        with get_conn(settings.database_url) as conn:
+            user = upsert_user(conn, guest_tg_id, name, None)
         token = create_access_token(user.id, user.telegram_user_id, settings.app_secret)
         return AuthSessionOut(access_token=token, user=user)
 

@@ -25,6 +25,13 @@ class TelegramLoginIn(BaseModel):
     init_data: str = Field(..., min_length=1)
 
 
+class GuestLoginIn(BaseModel):
+    """Request payload for anonymous web-session login."""
+
+    session_id: str | None = Field(default=None, max_length=64)
+    display_name: str | None = Field(default=None, max_length=40)
+
+
 class UserOut(BaseModel):
     """Authenticated user details."""
 

@@ -13,6 +13,7 @@ import {
   joinRoom,
   listRooms,
   loginDev,
+  loginGuest,
   loginTelegram,
   setStoredToken,
 } from "./api";
@@ -253,6 +254,22 @@ export function App() {
     };
   }, [token, activeRoomId]);
 
+  async function handleGuestLogin() {
+    setBusy(true);
+    setGlobalError(null);
+    try {
+      const session = await loginGuest();
+      setStoredToken(session.access_token);
+      setToken(session.access_token);
+      setUser(session.user);
+      await hydrateAfterAuth(session.access_token, pendingInvite);
+    } catch (err) {
+      setGlobalError(err instanceof Error ? err.message : "Не удалось выполнить вход.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function handleDevLogin(devKey: DevProfileKey) {
     setBusy(true);
     setGlobalError(null);
@@ -427,16 +444,27 @@ export function App() {
           className="glass-panel w-full rounded-3xl p-6 text-center shadow-2xl"
         >
           <div className="mb-2 text-3xl">🍿</div>
-          <h1 className="text-xl font-bold text-white">Откройте в Telegram</h1>
+          <h1 className="text-xl font-bold text-white">Мешок онлайн</h1>
           <p className="mt-2 text-sm text-slate-300">
-            Мешок онлайн работает внутри Telegram Mini App, чтобы узнавать ваш аккаунт без паролей.
+            Сервис для пар, который снимает спор при выборе фильма: каждый тайно добавляет по одному варианту, а мешок случайно вытягивает фильм.
           </p>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={handleGuestLogin}
+            className="mt-5 inline-flex min-h-[46px] w-full items-center justify-center rounded-2xl bg-gradient-to-r from-amber-400 via-amber-500 to-yellow-500 px-4 text-sm font-extrabold text-stone-950 shadow-lg hover:from-amber-300 hover:to-yellow-400 disabled:opacity-60"
+          >
+            {busy ? "Заходим..." : "Начать в браузере"}
+          </button>
           <a
             href={botLink}
-            className="mt-5 inline-flex min-h-[46px] w-full items-center justify-center rounded-2xl bg-gradient-to-r from-amber-400 via-amber-500 to-yellow-500 px-4 text-sm font-extrabold text-stone-950 shadow-lg hover:from-amber-300 hover:to-yellow-400"
+            className="mt-3 inline-flex min-h-[40px] w-full items-center justify-center rounded-2xl border border-white/15 bg-white/5 px-4 text-xs font-semibold text-slate-200 hover:bg-white/10"
           >
             Открыть в Telegram
           </a>
+          <p className="mt-4 text-[11px] leading-relaxed text-slate-400">
+            Без регистрации и паролей. Мы не собираем ФИО, email или телефон — используется только анонимный идентификатор сессии в браузере.
+          </p>
           {globalError && (
             <p className="mt-3 rounded-xl border border-rose-500/40 bg-rose-950/60 px-3 py-2 text-xs text-rose-200">
               {globalError}
